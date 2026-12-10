@@ -418,3 +418,10 @@ input[type=number].mini { height: 32px; width: 70px; padding: 0 8px; font-size: 
 :root[data-tema="escuro"] .pista { color: #8a8a90; }
 :root[data-tema="escuro"] .tulao-scroll::-webkit-scrollbar-thumb { background: #48484b; }
 :root[data-tema="escuro"] ::-webkit-scrollbar-thumb { background: #48484b; }
+
+/* --------------------------------------------------------------- Entrega */
+
+.entrega-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.entrega-item:last-child { margin-bottom: 14px; border-bottom: 1px solid var(--borda); }
+.entrega-item .flex-1 { min-width: 0; }
+.entrega-nome { font-size: 14px; font-weight: 700; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -8,6 +8,7 @@
   const estado = {
     gif: { caminho: null, saida: null },
     audio: { caminho: null },
+    entrega: { arquivos: [], pasta: null },
     youtube: { info: null },
     social: { info: null },
     pinterest: { titulo: null, imagens: [] },
@@ -308,6 +309,68 @@
     } finally {
       btn.disabled = false;
       setTimeout(() => { $("#audio-barra").style.width = "0%"; }, 600);
+    }
+  });
+
+  // ============================================================== ENTREGA
+
+  async function escolherVideosEntrega(e) {
+    e.preventDefault();
+    $("#entrega-dropzone").classList.remove("arrastando");
+    const lista = await chamar("escolher_arquivo", null, true);
+    if (!lista || !lista.length) return;
+    estado.entrega.arquivos = lista;
+    $("#entrega-dropzone-txt").textContent = (lista.length === 1
+      ? lista[0].split("/").pop() : lista.length + " vídeos escolhidos") + "\n(clique para trocar)";
+    $("#entrega-resultados").innerHTML = "";
+    status("#entrega-status", "Pronto.");
+  }
+  $("#entrega-dropzone").addEventListener("click", escolherVideosEntrega);
+  $("#entrega-dropzone").addEventListener("drop", escolherVideosEntrega);
+  $("#entrega-dropzone").addEventListener("dragover", e => { e.preventDefault(); $("#entrega-dropzone").classList.add("arrastando"); });
+  $("#entrega-dropzone").addEventListener("dragleave", () => $("#entrega-dropzone").classList.remove("arrastando"));
+
+  $("#entrega-escolher-pasta").addEventListener("click", async () => {
+    const p = await chamar("escolher_pasta");
+    if (p) { estado.entrega.pasta = p; $("#entrega-pasta-txt").textContent = p; }
+  });
+
+  window.tulao.on("entrega_progresso", d => {
+    $("#entrega-barra").style.width = Math.max(4, d.item / d.total * 100) + "%";
+    status("#entrega-status", `Convertendo ${d.item + 1} de ${d.total}: ${d.nome}`);
+  });
+
+  $("#entrega-converter").addEventListener("click", async () => {
+    if (!estado.entrega.arquivos.length) return toast("Escolha os vídeos primeiro.");
+    const btn = $("#entrega-converter");
+    const caixa = $("#entrega-resultados");
+    btn.disabled = true;
+    caixa.innerHTML = "";
+    $("#entrega-barra").style.width = "4%";
+    status("#entrega-status", "Convertendo…");
+    try {
+      const r = await chamar("entrega_converter", estado.entrega.arquivos, estado.entrega.pasta || null);
+      $("#entrega-barra").style.width = "100%";
+      const falhas = r.itens.filter(i => !i.ok).length;
+      status("#entrega-status", falhas ? `${falhas} de ${r.itens.length} com problema.` : "Pronto! Tudo conferido.", falhas ? "erro" : "ok");
+      r.itens.forEach(i => {
+        const texto = el("div", { class: "flex-1" }, [
+          el("div", { class: "entrega-nome", text: i.nome }),
+          el("div", { class: "status " + (i.ok ? "ok" : "erro"), text: i.detalhe }),
+        ]);
+        if (i.aviso) texto.appendChild(el("div", { class: "status", text: i.aviso }));
+        const linha = el("div", { class: "entrega-item" }, [texto]);
+        if (i.caminho) linha.appendChild(el("button", {
+          type: "button", class: "btn secundario pequeno", text: "Mostrar no Finder",
+          onclick: () => chamar("abrir_pasta_no_finder", i.caminho),
+        }));
+        caixa.appendChild(linha);
+      });
+    } catch (e) {
+      status("#entrega-status", "Erro: " + e.message, "erro");
+    } finally {
+      btn.disabled = false;
+      setTimeout(() => { $("#entrega-barra").style.width = "0%"; }, 600);
     }
   });
 

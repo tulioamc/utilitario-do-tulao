@@ -43,6 +43,13 @@
       </svg>
       <span class="rotulo">Áudio</span>
     </button>
+    <button type="button" class="aba-btn" data-aba="entrega" title="Otimizador de Vídeo para Instagram">
+      <svg width="22" height="22" viewBox="0 0 91.67 91.67" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="12.72" y="13.84" width="65.96" height="64" rx="13.26" ry="13.26"/>
+        <polyline points="30,47 41,58 62,35"/>
+      </svg>
+      <span class="rotulo">Otimizador</span>
+    </button>
     <button type="button" class="aba-btn" data-aba="youtube">
       <svg width="22" height="22" viewBox="0 0 91.67 91.67" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M36.19,37.45v16.78c0,3.37,3.68,5.45,6.57,3.72l13.98-8.39c2.81-1.68,2.81-5.75,0-7.44l-13.98-8.39c-2.89-1.73-6.57.35-6.57,3.72Z"/>
@@ -182,6 +189,28 @@
         <div class="linha-flex">
           <button class="btn secundario pequeno" id="audio-escolher-pasta">Pasta de saída…</button>
           <span class="pista texto-truncado" id="audio-pasta-txt">Mesma pasta do arquivo</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================== OTIMIZADOR PARA INSTAGRAM -->
+    <section class="pagina" id="pagina-entrega">
+      <div class="titulo-pagina">
+        <div class="t">Otimizador de Vídeo para Instagram</div>
+        <div class="s">MP4 H.264 High, 1080×1440, 24 fps, BT.709, sem som, sem B-frame, sem edit list e sem metadados.</div>
+      </div>
+      <div class="card" style="max-width:620px">
+        <div id="entrega-dropzone" class="dropzone">
+          <div class="txt" id="entrega-dropzone-txt">Arraste os vídeos para cá&#10;ou clique para escolher</div>
+        </div>
+
+        <button class="btn bloco" id="entrega-converter">Converter</button>
+        <div class="progresso"><div class="barra" id="entrega-barra"></div></div>
+        <div class="status" id="entrega-status" style="margin-bottom:16px">Pronto.</div>
+        <div id="entrega-resultados"></div>
+        <div class="linha-flex">
+          <button class="btn secundario pequeno" id="entrega-escolher-pasta">Pasta de saída…</button>
+          <span class="pista texto-truncado" id="entrega-pasta-txt">Pasta "Instagram" ao lado de cada vídeo</span>
         </div>
       </div>
     </section>

@@ -35,7 +35,7 @@ try:
 except Exception:
     TTFont = None
 
-APP_VERSION = "3.5.2"
+APP_VERSION = "3.6.0"
 GITHUB_REPO = "tulioamc/utilitario-do-tulao"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -885,6 +885,91 @@ def iniciar_updater(app_info):
 
 
 # ==========================================================================
+# Otimizador de Vídeo para Instagram: MP4 H.264 High, 1080x1440, 24 fps, BT.709, sem B-frame, sem edit
+# list, quadro-chave a cada 2 s, sem som, sem metadado nem assinatura
+# ==========================================================================
+
+def _sonda_video(src, campo):
+    out = run([FFPROBE, "-v", "error", "-select_streams", "v:0",
+               "-show_entries", f"stream={campo}", "-of", "default=nw=1:nk=1", str(src)])
+    linhas = out.split()
+    return linhas[0] if linhas else ""
+
+
+def _limpar_cabecalho_mp4(caminho):
+    """Apaga o nome do programa que o ffmpeg deixa no cabeçalho.
+    Troca por zeros, sem mudar o tamanho de nada."""
+    dados = bytearray(Path(caminho).read_bytes())
+    fim = dados.find(b"mdat")
+    cab = bytes(dados[:fim])
+    for texto in (b"Lavc libx264", b"VideoHandler"):
+        cab = cab.replace(texto, bytes(len(texto)))
+    cab = bytearray(cab)
+    pos = cab.find(b"udta")
+    while pos >= 4:
+        tam = struct.unpack(">I", cab[pos - 4:pos])[0]
+        cab[pos:pos + tam - 4] = b"free" + bytes(tam - 8)
+        pos = cab.find(b"udta")
+    dados[:fim] = cab
+    Path(caminho).write_bytes(dados)
+
+
+def conferir_entrega(saida):
+    """Confere o arquivo pronto. Devolve (lista de problemas, resumo)."""
+    erros = []
+    esperado = {"profile": "High", "width": "1080", "height": "1440", "r_frame_rate": "24/1",
+                "color_space": "bt709", "color_transfer": "bt709", "color_primaries": "bt709"}
+    for campo, valor in esperado.items():
+        if _sonda_video(saida, campo) != valor:
+            erros.append(campo)
+    tipos = run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                 "frame=pict_type", "-of", "csv=p=0", str(saida)]).replace(",", "").split()
+    if "B" in tipos:
+        erros.append("tem B-frame")
+    if any((i % 48 == 0) != (t == "I") for i, t in enumerate(tipos)):
+        erros.append("quadro-chave fora do lugar")
+    dados = Path(saida).read_bytes()
+    cab = dados[:dados.find(b"mdat")]
+    if b"elst" in cab:
+        erros.append("tem edit list")
+    if any(m in cab for m in (b"Lavf", b"Lavc", b"FFMP", b"Adobe", b"udta")) or b"x264 - core" in dados:
+        erros.append("tem assinatura de programa")
+    pacotes = [int(x) for x in run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                    "packet=size", "-of", "csv=p=0", str(saida)]).replace(",", "").split()]
+    pico = max((sum(pacotes[i:i + 24]) for i in range(0, len(pacotes), 24)), default=0) * 8 / 1e6
+    if pico > 25:
+        erros.append("pico acima de 25 Mbps")
+    resumo = (f"{len(tipos)} quadros ({len(tipos) / 24:.2f} s) · "
+              f"{len(dados) / 1e6:.1f} MB · pico {pico:.1f} Mbps").replace(".", ",")
+    return erros, resumo
+
+
+def gerar_entrega(src, saida):
+    # vídeo sem marcação de cor é tratado como BT.709
+    matriz = "auto"
+    if _sonda_video(src, "pix_fmt").startswith("yuv") and _sonda_video(src, "color_space") in ("", "unknown"):
+        matriz = "bt709"
+    filtros = ("fps=24,scale=1080:1440:force_original_aspect_ratio=increase:flags=lanczos:"
+               f"in_color_matrix={matriz}:out_color_matrix=bt709:out_range=tv,"
+               "crop=1080:1440,setsar=1,format=yuv420p,"
+               "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv")
+    x264 = ["-map", "0:v:0", "-vf", filtros, "-c:v", "libx264", "-preset", "slow",
+            "-profile:v", "high", "-level:v", "4.1", "-b:v", "10M", "-maxrate", "16M", "-bufsize", "8M",
+            "-bf", "0", "-g", "48", "-keyint_min", "48", "-sc_threshold", "0",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv"]
+    with tempfile.TemporaryDirectory() as tmp:
+        passo = str(Path(tmp) / "passo")
+        run([FFMPEG, "-nostdin", "-v", "error", "-y", "-i", str(src), *x264,
+             "-pass", "1", "-passlogfile", passo, "-an", "-f", "null", os.devnull])
+        run([FFMPEG, "-nostdin", "-v", "error", "-n", "-i", str(src), *x264,
+             "-pass", "2", "-passlogfile", passo, "-an", "-sn", "-dn",
+             "-map_metadata", "-1", "-map_chapters", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
+             "-bsf:v", "filter_units=remove_types=6", "-write_tmcd", "0", "-use_editlist", "0",
+             "-movflags", "+faststart", str(saida)])
+    _limpar_cabecalho_mp4(saida)
+
+
+# ==========================================================================
 # API exposta ao JavaScript
 # ==========================================================================
 
@@ -1027,6 +1112,40 @@ class Api:
                       dither=dither, largura=opcoes.get("largura"), cores=int(opcoes.get("cores", 256)),
                       altura=opcoes.get("altura"))
             return {"ok": True, "caminho": str(saida), "tamanho_fmt": formatar_tamanho(saida.stat().st_size)}
+        except Exception as e:
+            return self._erro(e)
+
+    # -- Entrega --------------------------------------------------------------
+
+    def entrega_converter(self, caminhos, pasta=None):
+        try:
+            if not FFMPEG or not FFPROBE:
+                raise RuntimeError("Não achei o FFmpeg neste Mac.")
+            itens = []
+            for i, caminho in enumerate(caminhos):
+                src = Path(caminho)
+                self._emit("entrega_progresso", {"item": i, "total": len(caminhos), "nome": src.name})
+                saida = None
+                try:
+                    dim = dimensoes_video(src)
+                    destino = Path(pasta) if pasta else src.parent / "Instagram"
+                    destino.mkdir(parents=True, exist_ok=True)
+                    saida = caminho_livre(destino / f"{src.stem}.mp4")
+                    gerar_entrega(src, saida)
+                    erros, resumo = conferir_entrega(saida)
+                    aviso = ""
+                    if dim and dim[0] * 4 != dim[1] * 3:
+                        aviso = f"Original {dim[0]}×{dim[1]} não é 3:4: as bordas foram cortadas."
+                    itens.append({"nome": saida.name, "caminho": str(saida), "ok": not erros,
+                                  "detalhe": "Não passou: " + ", ".join(erros) if erros else resumo,
+                                  "aviso": aviso})
+                except Exception as e:
+                    _log(f"Entrega: falha em {src} ({e}).")
+                    if saida and saida.exists():
+                        saida.unlink()
+                    itens.append({"nome": src.name, "caminho": None, "ok": False,
+                                  "detalhe": "A conversão falhou: " + str(e).split("\n")[-1][:200], "aviso": ""})
+            return {"ok": True, "itens": itens}
         except Exception as e:
             return self._erro(e)
 

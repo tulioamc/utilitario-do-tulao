@@ -86,6 +86,15 @@ ABA ÁUDIO
   4. Clique em Converter.
   Salva como nome.<extensão escolhida>, sem sobrescrever (nome(02).mp3...).
 
+ABA OTIMIZADOR (Otimizador de Vídeo para Instagram)
+  Gera o MP4 para o Instagram: H.264 High, 1080x1440, 24 fps, BT.709, sem som,
+  sem B-frame, sem edit list, quadro-chave a cada 2 s e sem metadados.
+  1. Clique na área tracejada e escolha um ou vários vídeos (de preferência
+     ProRes exportado do Media Encoder).
+  2. Clique em Converter. Os arquivos vão para a pasta "Instagram" ao lado de
+     cada vídeo, e o app mostra a conferência de cada um.
+  A duração é a do original. Se ele não for 3:4, as bordas são cortadas.
+
 ABA YOUTUBE
   1. Cole o link do vídeo (botão "Colar" ou Cmd+V) e clique em Buscar.
   2. Escolha a resolução entre as que o vídeo realmente oferece.
