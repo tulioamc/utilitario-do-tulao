@@ -527,7 +527,12 @@
       const r = await chamar("pinterest_buscar", url);
       estado.pinterest.titulo = r.titulo;
       estado.pinterest.imagens = r.imagens;
-      $("#pinterest-titulo").textContent = `${r.titulo} — ${r.imagens.length} imagem(ns)`;
+      const st = r.stats || {};
+      const extras = [];
+      if (st.total_board) extras.push(`${st.total_board} pins no board`);
+      if (st.sem_imagem) extras.push(`${st.sem_imagem} sem imagem`);
+      if (st.repetidas) extras.push(`${st.repetidas} repetida(s)`);
+      $("#pinterest-titulo").textContent = `${r.titulo} — ${r.imagens.length} imagem(ns)` + (extras.length ? ` (${extras.join(", ")})` : "");
       $("#pinterest-caixa").style.display = "none";
       const grid = $("#pinterest-grid");
       grid.innerHTML = "";

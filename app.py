@@ -36,7 +36,7 @@ try:
 except Exception:
     TTFont = None
 
-APP_VERSION = "3.6.1"
+APP_VERSION = "3.6.2"
 GITHUB_REPO = "tulioamc/utilitario-do-tulao"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -553,7 +553,8 @@ def _pinterest_info_board(estado):
         dados = (entrada or {}).get("data") or {}
         if dados.get("id"):
             return {"board_id": dados["id"], "board_url": dados.get("url") or "",
-                    "nome": dados.get("name") or ""}
+                    "nome": dados.get("name") or "",
+                    "total": dados.get("pin_count")}
     return None
 
 
@@ -578,12 +579,51 @@ def _pinterest_pins_iniciais(estado):
     return pins
 
 
-def _pinterest_melhor_imagem(pin):
-    imagens = (pin or {}).get("images") or {}
+def _pinterest_imagem_de_dict(imagens):
+    if not isinstance(imagens, dict):
+        return None
     for chave in ("orig", "736x", "564x", "474x", "236x", "170x", "136x136"):
         info = imagens.get(chave)
-        if info and info.get("url"):
+        if isinstance(info, dict) and info.get("url"):
             return info["url"]
+    for info in imagens.values():
+        if isinstance(info, dict) and info.get("url"):
+            return info["url"]
+    return None
+
+
+def _pinterest_melhor_imagem(pin):
+    pin = pin or {}
+    url = _pinterest_imagem_de_dict(pin.get("images"))
+    if url:
+        return url
+    # Carrossel: usa a 1ª imagem
+    try:
+        for slot in (pin.get("carousel_data") or {}).get("carousel_slots") or []:
+            url = _pinterest_imagem_de_dict(slot.get("images"))
+            if url:
+                return url
+    except Exception:
+        pass
+    # Story pin: imagem da 1ª página/bloco que tiver foto
+    try:
+        for pagina in (pin.get("story_pin_data") or {}).get("pages") or []:
+            for bloco in pagina.get("blocks") or []:
+                url = _pinterest_imagem_de_dict((bloco.get("image") or {}).get("images"))
+                if url:
+                    return url
+            url = _pinterest_imagem_de_dict((pagina.get("image") or {}).get("images"))
+            if url:
+                return url
+    except Exception:
+        pass
+    # Vídeo: capa (thumbnail)
+    try:
+        for v in ((pin.get("videos") or {}).get("video_list") or {}).values():
+            if v.get("thumbnail"):
+                return v["thumbnail"]
+    except Exception:
+        pass
     return None
 
 
@@ -635,6 +675,19 @@ def extrair_pins_pinterest(url_board):
         titulo = re.split(r"\s*[|–-]\s*Pinterest", m.group(1))[0].strip() or "board"
 
     vistos, imagens = set(), []
+    stats = {"pins": 0, "sem_imagem": 0, "repetidas": 0, "total_board": None}
+
+    def contar(pin):
+        """Registra a imagem de um pin e conta o que ficou de fora."""
+        stats["pins"] += 1
+        url_img = _pinterest_melhor_imagem(pin)
+        if not url_img:
+            stats["sem_imagem"] += 1
+            return False
+        if registrar(url_img):
+            return True
+        stats["repetidas"] += 1
+        return False
 
     def registrar(bruto):
         orig = _pinterest_para_original(bruto)
@@ -659,16 +712,16 @@ def extrair_pins_pinterest(url_board):
         bookmark = _pinterest_bookmark_inicial(estado) if estado else None
         if estado:
             for pin in _pinterest_pins_iniciais(estado):
-                url_img = _pinterest_melhor_imagem(pin)
-                if url_img:
-                    registrar(url_img)
+                contar(pin)
 
         if board and board.get("nome"):
             titulo = board["nome"]
+        if board:
+            stats["total_board"] = board.get("total")
 
         paginas = 0
         sem_novas = 0
-        while board and bookmark and bookmark != "-end-" and paginas < 400 and sem_novas < 3:
+        while board and bookmark and bookmark != "-end-" and paginas < 400 and sem_novas < 5:
             paginas += 1
             resp = _pinterest_proxima_pagina(
                 url_board, board["board_url"], board["board_id"], bookmark, sessao)
@@ -676,8 +729,7 @@ def extrair_pins_pinterest(url_board):
             pins = resource_resp.get("data") or []
             novas = 0
             for pin in pins:
-                url_img = _pinterest_melhor_imagem(pin)
-                if url_img and registrar(url_img):
+                if contar(pin):
                     novas += 1
             sem_novas = 0 if novas else sem_novas + 1
             bookmark = resource_resp.get("bookmark")
@@ -697,7 +749,8 @@ def extrair_pins_pinterest(url_board):
             "Não encontrei nenhuma imagem nessa página. O board pode ser privado, "
             "o link pode estar errado, ou o Pinterest mudou a página (me avise).")
 
-    return sanitizar_nome_arquivo(titulo), imagens
+    _log(f"Pinterest: {len(imagens)} imagens | {stats}")
+    return sanitizar_nome_arquivo(titulo), imagens, stats
 
 
 def baixar_arquivo_url(url, destino):
@@ -1303,8 +1356,8 @@ class Api:
 
     def pinterest_buscar(self, url):
         try:
-            titulo, imagens = extrair_pins_pinterest(url)
-            return {"titulo": titulo, "imagens": imagens}
+            titulo, imagens, stats = extrair_pins_pinterest(url)
+            return {"titulo": titulo, "imagens": imagens, "stats": stats}
         except Exception as e:
             return self._erro(e)
 
