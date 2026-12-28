@@ -531,7 +531,13 @@
       $("#pinterest-caixa").style.display = "none";
       const grid = $("#pinterest-grid");
       grid.innerHTML = "";
-      r.imagens.slice(0, 60).forEach(src => grid.appendChild(el("img", { src })));
+      // Mostra todas na prévia (carregam sob demanda conforme você rola).
+      r.imagens.forEach(src => {
+        const img = el("img", { src });
+        img.loading = "lazy";
+        img.decoding = "async";
+        grid.appendChild(img);
+      });
     } catch (e) {
       status("#pinterest-status", "Erro: " + e.message, "erro");
     } finally {

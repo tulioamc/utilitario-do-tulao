@@ -21,6 +21,7 @@ import time
 import traceback
 import urllib.request
 import urllib.parse
+import http.cookiejar
 import importlib
 from pathlib import Path
 
@@ -35,7 +36,7 @@ try:
 except Exception:
     TTFont = None
 
-APP_VERSION = "3.6.0"
+APP_VERSION = "3.6.1"
 GITHUB_REPO = "tulioamc/utilitario-do-tulao"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -502,31 +503,46 @@ def _pinterest_para_original(url):
     return re.sub(r'/\d+x\d*/', '/originals/', url, count=1)
 
 
-def _pinterest_buscar_html(url):
+def _pinterest_nova_sessao():
+    # O Pinterest só responde às páginas seguintes do board se a requisição
+    # trouxer os cookies (csrftoken etc.) entregues na 1ª página.
+    jar = http.cookiejar.CookieJar()
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)), jar
+
+
+def _pinterest_buscar_html(url, sessao=None):
+    opener = sessao[0] if sessao else urllib.request.build_opener()
     req = urllib.request.Request(url, headers={
         "User-Agent": PINTEREST_USER_AGENT,
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
     })
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with opener.open(req, timeout=20) as r:
         return r.read().decode("utf-8", errors="replace")
 
 
 def _pinterest_estado_inicial(html):
     # O Pinterest embute o estado inicial do Redux (board, pins da 1ª página
-    # e o "bookmark"/cursor para buscar as próximas) num <script> JSON.
-    m = re.search(
-        r'<script[^>]*id="__PWS_DATA__"[^>]*>(.*?)</script>', html, re.S)
-    if not m:
-        return None
-    try:
-        return json.loads(m.group(1))
-    except Exception:
-        return None
+    # e o cursor para buscar as próximas) num <script> JSON. O nome do script
+    # e o formato já mudaram antes, então tentamos os conhecidos.
+    for script_id in ("__PWS_INITIAL_PROPS__", "__PWS_DATA__"):
+        m = re.search(
+            r'<script[^>]*id="%s"[^>]*>(.*?)</script>' % script_id, html, re.S)
+        if not m:
+            continue
+        try:
+            estado = json.loads(m.group(1))
+        except Exception:
+            continue
+        if _pinterest_recursos(estado):
+            return estado
+    return None
 
 
 def _pinterest_recursos(estado):
     try:
-        return estado["props"]["initialReduxState"]["resources"]
+        redux = (estado.get("initialReduxState")
+                 or estado["props"]["initialReduxState"])
+        return redux["resources"]
     except Exception:
         return {}
 
@@ -536,7 +552,8 @@ def _pinterest_info_board(estado):
     for entrada in (recursos.get("BoardResource") or {}).values():
         dados = (entrada or {}).get("data") or {}
         if dados.get("id"):
-            return {"board_id": dados["id"], "board_url": dados.get("url") or ""}
+            return {"board_id": dados["id"], "board_url": dados.get("url") or "",
+                    "nome": dados.get("name") or ""}
     return None
 
 
@@ -544,10 +561,21 @@ def _pinterest_bookmark_inicial(estado):
     recursos = _pinterest_recursos(estado)
     bookmark = None
     for entrada in (recursos.get("BoardFeedResource") or {}).values():
-        b = (entrada or {}).get("bookmark")
+        entrada = entrada or {}
+        b = entrada.get("nextBookmark") or entrada.get("bookmark")
         if b:
             bookmark = b
     return bookmark
+
+
+def _pinterest_pins_iniciais(estado):
+    pins = []
+    recursos = _pinterest_recursos(estado)
+    for entrada in (recursos.get("BoardFeedResource") or {}).values():
+        dados = (entrada or {}).get("data")
+        if isinstance(dados, list):
+            pins.extend(p for p in dados if isinstance(p, dict))
+    return pins
 
 
 def _pinterest_melhor_imagem(pin):
@@ -559,17 +587,16 @@ def _pinterest_melhor_imagem(pin):
     return None
 
 
-def _pinterest_proxima_pagina(url_board, board_url, board_id, bookmark):
+def _pinterest_proxima_pagina(url_board, board_url, board_id, bookmark, sessao):
+    opener, jar = sessao
     caminho = urllib.parse.urlparse(url_board).path or ("/" + board_url.strip("/") + "/")
     if not caminho.endswith("/"):
         caminho += "/"
     opcoes = {
         "board_id": board_id,
         "board_url": board_url or caminho,
-        "currentFilter": -1,
         "field_set_key": "react_grid_pin",
-        "filter_section_id": None,
-        "sort": "default",
+        "filter_section_pins": False,
         "layout": "default",
         "page_size": 25,
         "redux_normalize_feed": True,
@@ -577,23 +604,31 @@ def _pinterest_proxima_pagina(url_board, board_url, board_id, bookmark):
     }
     params = urllib.parse.urlencode({
         "source_url": caminho,
-        "data": json.dumps({"options": opcoes, "context": {}}),
+        "data": json.dumps({"options": opcoes, "context": {}}, separators=(",", ":")),
+        "_": str(int(time.time() * 1000)),
     })
     url_api = f"https://www.pinterest.com/resource/BoardFeedResource/get/?{params}"
-    req = urllib.request.Request(url_api, headers={
+    headers = {
         "User-Agent": PINTEREST_USER_AGENT,
         "Accept": "application/json, text/javascript, */*, q=0.01",
         "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
         "Referer": url_board,
         "X-Pinterest-AppState": "active",
+        "X-Pinterest-Source-Url": caminho,
+        "X-Pinterest-PWS-Handler": "www/[username]/[slug].js",
         "X-Requested-With": "XMLHttpRequest",
-    })
-    with urllib.request.urlopen(req, timeout=20) as r:
+    }
+    csrf = next((c.value for c in jar if c.name == "csrftoken"), "")
+    if csrf:
+        headers["X-CSRFToken"] = csrf
+    req = urllib.request.Request(url_api, headers=headers)
+    with opener.open(req, timeout=20) as r:
         return json.loads(r.read().decode("utf-8", errors="replace"))
 
 
 def extrair_pins_pinterest(url_board):
-    html = _pinterest_buscar_html(url_board)
+    sessao = _pinterest_nova_sessao()
+    html = _pinterest_buscar_html(url_board, sessao)
     titulo = "board"
     m = re.search(r"<title>([^<]+)</title>", html)
     if m:
@@ -610,36 +645,52 @@ def extrair_pins_pinterest(url_board):
             return True
         return False
 
-    for bruto in _PINIMG_RE.findall(html):
-        registrar(bruto)
+    # Imagens achadas "no texto" da página (plano B, só usado se o estado
+    # estruturado não render nada: aí podem vir imagens do próprio site).
+    brutas_html = _PINIMG_RE.findall(html)
 
     # A página inicial só traz a 1ª "leva" de pins (o resto carrega via
     # scroll infinito/JS). Para pegar o board completo, seguimos paginando
-    # pelo endpoint interno do Pinterest usando o "bookmark" (cursor) salvo
+    # pelo endpoint interno do Pinterest usando o cursor ("bookmark") salvo
     # no estado inicial da página, igual o próprio site faz ao rolar.
     try:
         estado = _pinterest_estado_inicial(html)
         board = _pinterest_info_board(estado) if estado else None
         bookmark = _pinterest_bookmark_inicial(estado) if estado else None
-
-        tentativas = 0
-        while board and bookmark and bookmark != "-end-" and tentativas < 80:
-            tentativas += 1
-            resp = _pinterest_proxima_pagina(
-                url_board, board["board_url"], board["board_id"], bookmark)
-            resource_resp = resp.get("resource_response") or {}
-            pins = resource_resp.get("data") or []
-            if not pins:
-                break
-            for pin in pins:
+        if estado:
+            for pin in _pinterest_pins_iniciais(estado):
                 url_img = _pinterest_melhor_imagem(pin)
                 if url_img:
                     registrar(url_img)
+
+        if board and board.get("nome"):
+            titulo = board["nome"]
+
+        paginas = 0
+        sem_novas = 0
+        while board and bookmark and bookmark != "-end-" and paginas < 400 and sem_novas < 3:
+            paginas += 1
+            resp = _pinterest_proxima_pagina(
+                url_board, board["board_url"], board["board_id"], bookmark, sessao)
+            resource_resp = resp.get("resource_response") or {}
+            pins = resource_resp.get("data") or []
+            novas = 0
+            for pin in pins:
+                url_img = _pinterest_melhor_imagem(pin)
+                if url_img and registrar(url_img):
+                    novas += 1
+            sem_novas = 0 if novas else sem_novas + 1
             bookmark = resource_resp.get("bookmark")
+            if not pins and not bookmark:
+                break
     except Exception as exc:
         # Paginação é "best effort": se o Pinterest mudar algo e isso
-        # falhar, ainda devolvemos as imagens já encontradas na 1ª página.
-        _log(f"Pinterest: paginação extra falhou ({exc}). Usando só a 1ª página.")
+        # falhar, ainda devolvemos as imagens já encontradas até aqui.
+        _log(f"Pinterest: paginação extra falhou ({exc}). Usando o que já foi encontrado.")
+
+    if not imagens:
+        for bruto in brutas_html:
+            registrar(bruto)
 
     if not imagens:
         raise RuntimeError(
