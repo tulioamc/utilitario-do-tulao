@@ -1,9 +1,11 @@
 // Utilitário do Tulão — frontend (vanilla JS, sem build step)
 // Fala com o backend Python via window.pywebview.api.*
-// Visual e componentes (Dropdown/Slider) espelham o layout aprovado no artifact.
+// Visual: style.css (padrão do APP TEMPO). Movimento: animacoes.js (window.Anima).
 
 (function () {
   "use strict";
+
+  const A = window.Anima;
 
   const estado = {
     gif: { caminho: null, saida: null },
@@ -42,6 +44,24 @@
     return n;
   }
 
+  const ICONES = {
+    pasta: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2.3 2.5h7.5A2.5 2.5 0 0 1 21 10v6.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>',
+    arquivo: '<path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/><path d="M14 3v5h5"/>',
+    soltos: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+    video: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    foto: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9.5" r="1.2"/><path d="M5 17l4.5-4 3 2.5L16 12l4 4"/>',
+    mais: '<path d="M12 5v14M5 12h14"/>',
+    fechar: '<path d="M7 7l10 10M17 7L7 17"/>',
+    seta: '<path d="M6 9.5l6 6 6-6"/>',
+  };
+  function icone(nome, tam) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const at = { width: tam || 16, height: tam || 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+    for (const k in at) s.setAttribute(k, at[k]);
+    s.innerHTML = ICONES[nome];
+    return s;
+  }
+
   function toast(msg) {
     const t = $("#toast");
     t.textContent = msg;
@@ -52,8 +72,32 @@
 
   function status(sel, msg, tipo) {
     const n = $(sel);
-    n.textContent = msg || "";
+    n.textContent = "";
     n.className = "status" + (tipo ? " " + tipo : "");
+    if (tipo === "ok" && msg) {
+      const bola = el("span", { class: "feito-bola" });
+      bola.innerHTML = A.TIQUE;
+      n.appendChild(bola);
+      n.appendChild(el("span", { text: msg }));
+      if (A.pode()) A.anima(bola, [{ transform: "scale(0)" }, { transform: "scale(1)" }], 320, { easing: "cubic-bezier(.25, 1.45, .45, 1)" });
+      A.desenha(bola, 160);
+    } else n.textContent = msg || "";
+  }
+
+  // Barra de progresso: aparece enquanto trabalha e some no fim
+  function barra(sel, pct) {
+    const b = $(sel);
+    b.parentElement.classList.toggle("ativo", pct > 0);
+    b.style.width = pct + "%";
+  }
+
+  // Troca o conteúdo de uma prévia pelo "carregando"; devolve como desfazer
+  function carregando(sel, itens) {
+    const caixa = $(sel), antes = Array.from(caixa.childNodes);
+    caixa.textContent = "";
+    if (itens) for (let i = 0; i < itens; i++) caixa.appendChild(el("i"));
+    else caixa.appendChild(el("div", { class: "an-sk", role: "status", "aria-label": "Carregando" }, [el("i"), el("i"), el("i"), el("i")]));
+    return () => { caixa.textContent = ""; antes.forEach(n => caixa.appendChild(n)); };
   }
 
   function api() {
@@ -81,20 +125,18 @@
     // opts: { value, options:[string], onSelect(v), width }
     let value = opts.value;
     let options = opts.options || [];
-    const raiz = el("div", { class: "dd" });
+    const raiz = el("div", { class: "dd" + (opts.compacto ? " compacto" : "") });
     if (opts.width) raiz.style.maxWidth = opts.width + "px";
     const btn = el("button", { type: "button", class: "dd-btn" });
-    const span = el("span", { text: value || "" });
-    const seta = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    seta.setAttribute("width", "12"); seta.setAttribute("height", "8"); seta.setAttribute("viewBox", "0 0 12 8");
-    seta.innerHTML = '<path d="M1 1L6 6L11 1" stroke="#555555" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
-    btn.appendChild(span); btn.appendChild(seta);
+    const span = el("span", { class: "valor-dd", text: value || "" });
+    btn.appendChild(span); btn.appendChild(el("span", { class: "chev" }, [icone("seta", 14)]));
     const painel = el("div", { class: "dd-painel" });
     raiz.appendChild(btn); raiz.appendChild(painel);
     container.innerHTML = "";
     container.appendChild(raiz);
 
-    function fechar() { raiz.classList.remove("aberto"); }
+    function fechar() { A.fechaMenu(raiz, painel); }
+    fechar.raiz = raiz;
     function fecharOutros() { dropdownsAbertos.forEach(f => { if (f !== fechar) f(); }); }
 
     function render() {
@@ -113,10 +155,12 @@
       e.stopPropagation();
       const abrindo = !raiz.classList.contains("aberto");
       fecharOutros();
-      raiz.classList.toggle("aberto", abrindo);
+      if (abrindo) A.abreMenu(raiz, painel); else fechar();
     });
 
-    if (!dropdownsAbertos.includes(fechar)) dropdownsAbertos.push(fechar);
+    // os menus dos blocos do Renomear são recriados: solta os que já saíram da tela
+    for (let i = dropdownsAbertos.length; i--;) if (!dropdownsAbertos[i].raiz.isConnected) dropdownsAbertos.splice(i, 1);
+    dropdownsAbertos.push(fechar);
     render();
 
     return {
@@ -136,7 +180,10 @@
     const input = el("input", { type: "range", class: "tulao-slider", min: opts.min, max: opts.max });
     input.value = opts.value;
     const valor = el("span", { class: "valor", text: opts.value + (opts.suffix || "") });
+    const pinta = () => input.style.setProperty("--p", (input.value - opts.min) / (opts.max - opts.min) * 100 + "%");
+    pinta();
     input.addEventListener("input", () => {
+      pinta();
       valor.textContent = input.value + (opts.suffix || "");
       if (opts.onChange) opts.onChange(Number(input.value));
     });
@@ -145,15 +192,29 @@
     container.appendChild(linha);
     return {
       getValue() { return Number(input.value); },
-      setValue(v) { input.value = v; valor.textContent = v + (opts.suffix || ""); },
+      setValue(v) { input.value = v; pinta(); valor.textContent = v + (opts.suffix || ""); },
     };
   }
 
   // --------------------------------------------------------------- navegação
 
   function irParaAba(aba) {
-    $all(".aba-btn").forEach(b => b.classList.toggle("ativa", b.dataset.aba === aba));
+    const nova = $(`.aba-btn[data-aba="${aba}"]`), velha = $(".aba-btn.ativa");
+    if (!nova || nova === velha) return;
+    $all(".aba-btn").forEach(b => b.classList.toggle("ativa", b === nova));
     $all(".pagina").forEach(p => p.classList.toggle("ativa", p.id === "pagina-" + aba));
+    $(".main").scrollTop = 0;
+    A.marca($("#nav"), velha, nova);
+    A.tela($("#pagina-" + aba));
+  }
+
+  // Segmentado (Renomear, Código, Limpeza): a marca corre e a caixa troca de conteúdo
+  function escolherSub(btn, velhaCaixa, novaCaixa, troca) {
+    const grupo = btn.parentElement, velho = $(".subaba-btn.ativa", grupo);
+    if (velho === btn) return;
+    $all(".subaba-btn", grupo).forEach(b => b.classList.toggle("ativa", b === btn));
+    A.marca(grupo, velho, btn);
+    A.trocaCaixa(velhaCaixa, novaCaixa, troca);
   }
 
   $all(".aba-btn").forEach(btn => {
@@ -236,8 +297,9 @@
     if (!estado.gif.caminho) return toast("Escolha um vídeo primeiro.");
     const btn = $("#gif-converter");
     btn.disabled = true;
-    $("#gif-barra").style.width = "30%";
+    barra("#gif-barra", 30);
     status("#gif-status", "Convertendo… pode levar alguns segundos.");
+    const voltar = carregando("#gif-caixa");
     try {
       const opcoes = {
         fps: slGifFps.getValue(), otimizacao: slGifOtim.getValue(), cores: slGifCores.getValue(),
@@ -247,19 +309,22 @@
         pasta: estado.gif.pasta || null,
       };
       const r = await chamar("gif_converter", estado.gif.caminho, opcoes);
-      $("#gif-barra").style.width = "100%";
+      barra("#gif-barra", 100);
       status("#gif-status", "Pronto!", "ok");
       const img = el("img", {});
       img.src = "file://" + r.caminho + "?t=" + Date.now();
       $("#gif-caixa").innerHTML = ""; $("#gif-caixa").appendChild(img);
+      if (A.pode()) A.anima(img, [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 460);
+      A.feito(btn, "Pronto");
       $("#gif-tamanho").textContent = "Tamanho: " + r.tamanho_fmt;
       $("#gif-abrir-pasta").style.display = "";
       estado.gif.saida = r.caminho;
     } catch (e) {
+      voltar();
       status("#gif-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
-      setTimeout(() => { $("#gif-barra").style.width = "0%"; }, 600);
+      setTimeout(() => { barra("#gif-barra", 0); }, 600);
     }
   });
 
@@ -294,7 +359,7 @@
     if (!estado.audio.caminho) return toast("Escolha um áudio primeiro.");
     const btn = $("#audio-converter");
     btn.disabled = true;
-    $("#audio-barra").style.width = "40%";
+    barra("#audio-barra", 40);
     status("#audio-status", "Convertendo…");
     try {
       const opcoes = {
@@ -302,13 +367,14 @@
         taxa: ddAudioTaxa.getValue(), pasta: estado.audio.pasta || null,
       };
       const r = await chamar("audio_converter", estado.audio.caminho, opcoes);
-      $("#audio-barra").style.width = "100%";
+      barra("#audio-barra", 100);
       status("#audio-status", `Pronto! ${r.tamanho_fmt} — ${r.caminho.split("/").pop()}`, "ok");
+      A.feito(btn, "Pronto");
     } catch (e) {
       status("#audio-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
-      setTimeout(() => { $("#audio-barra").style.width = "0%"; }, 600);
+      setTimeout(() => { barra("#audio-barra", 0); }, 600);
     }
   });
 
@@ -336,7 +402,7 @@
   });
 
   window.tulao.on("entrega_progresso", d => {
-    $("#entrega-barra").style.width = Math.max(4, d.item / d.total * 100) + "%";
+    barra("#entrega-barra", Math.max(4, d.item / d.total * 100));
     status("#entrega-status", `Convertendo ${d.item + 1} de ${d.total}: ${d.nome}`);
   });
 
@@ -346,11 +412,11 @@
     const caixa = $("#entrega-resultados");
     btn.disabled = true;
     caixa.innerHTML = "";
-    $("#entrega-barra").style.width = "4%";
+    barra("#entrega-barra", 4);
     status("#entrega-status", "Convertendo…");
     try {
       const r = await chamar("entrega_converter", estado.entrega.arquivos, estado.entrega.pasta || null);
-      $("#entrega-barra").style.width = "100%";
+      barra("#entrega-barra", 100);
       const falhas = r.itens.filter(i => !i.ok).length;
       status("#entrega-status", falhas ? `${falhas} de ${r.itens.length} com problema.` : "Pronto! Tudo conferido.", falhas ? "erro" : "ok");
       r.itens.forEach(i => {
@@ -366,11 +432,13 @@
         }));
         caixa.appendChild(linha);
       });
+      if (!falhas) A.feito(btn, "Pronto");
+      A.cascata(caixa.children);
     } catch (e) {
       status("#entrega-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
-      setTimeout(() => { $("#entrega-barra").style.width = "0%"; }, 600);
+      setTimeout(() => { barra("#entrega-barra", 0); }, 600);
     }
   });
 
@@ -388,22 +456,24 @@
     const btn = $("#youtube-buscar");
     btn.disabled = true;
     status("#youtube-status", "");
+    const voltar = carregando("#youtube-caixa");
     try {
       const info = await chamar("youtube_info", url);
       estado.youtube.info = info;
       const opcoes = info.resolucoes.map(r => `${r.altura}p${r.tamanho_fmt && r.tamanho_fmt !== "—" ? " — " + r.tamanho_fmt : ""}`);
       ddYoutubeRes.setOptions(opcoes, opcoes[0] || "");
       $("#youtube-caixa").innerHTML = "";
-      const wrap = el("div", { style: "text-align:left;color:#ffffff" });
+      const wrap = el("div", { class: "ficha" });
       if (info.thumbnail) {
-        const img = el("img", { src: info.thumbnail, style: "max-width:100%;border-radius:10px;margin-bottom:12px" });
+        const img = el("img", { src: info.thumbnail });
         wrap.appendChild(img);
       }
-      wrap.appendChild(el("div", { style: "font-weight:700;font-size:15px", text: info.titulo }));
-      wrap.appendChild(el("div", { style: "font-size:13px;color:#aaaaaa;margin-top:4px", text: `${info.canal || ""} · ${info.duracao_fmt}` }));
-      $("#youtube-caixa").style.display = "block";
+      wrap.appendChild(el("div", { class: "nome", text: info.titulo }));
+      wrap.appendChild(el("div", { class: "sub", text: `${info.canal || ""} · ${info.duracao_fmt}` }));
       $("#youtube-caixa").appendChild(wrap);
+      A.cascata(wrap.children);
     } catch (e) {
+      voltar();
       status("#youtube-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
@@ -415,7 +485,7 @@
     if (p) { estado.youtube.pasta = p; $("#youtube-pasta-txt").textContent = p; }
   });
 
-  window.tulao.on("youtube_progresso", d => { $("#youtube-barra").style.width = Math.max(2, d.pct) + "%"; });
+  window.tulao.on("youtube_progresso", d => { barra("#youtube-barra", Math.max(2, d.pct)); });
 
   $("#youtube-baixar").addEventListener("click", async () => {
     if (!estado.youtube.info) return;
@@ -428,11 +498,12 @@
       const altura = parseInt(ddYoutubeRes.getValue()) || null;
       const r = await chamar("youtube_baixar", $("#youtube-url").value.trim(), pasta, altura, estado.youtube.info.titulo);
       status("#youtube-status", "Pronto! " + r.caminho.split("/").pop(), "ok");
+      A.feito(btn, "Pronto");
     } catch (e) {
       status("#youtube-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
-      setTimeout(() => { $("#youtube-barra").style.width = "0%"; }, 800);
+      setTimeout(() => { barra("#youtube-barra", 0); }, 800);
     }
   });
 
@@ -454,23 +525,25 @@
     const btn = $("#social-buscar");
     btn.disabled = true;
     status("#social-status", "");
+    const voltar = carregando("#social-caixa");
     try {
       const info = await chamar("social_info", url);
       estado.social.info = info;
       $("#social-caixa").innerHTML = "";
-      const wrap = el("div", { style: "text-align:left;color:#ffffff;width:100%" });
-      if (info.thumbnail) wrap.appendChild(el("img", { src: info.thumbnail, style: "max-width:100%;border-radius:10px;margin-bottom:12px" }));
-      wrap.appendChild(el("div", { style: "font-weight:700;font-size:15px", text: info.titulo }));
-      wrap.appendChild(el("div", { style: "font-size:13px;color:#aaaaaa;margin:4px 0 10px", text: `${info.plataforma} · ${info.autor || ""} · ${info.duracao_fmt}` }));
+      const wrap = el("div", { class: "ficha" });
+      if (info.thumbnail) wrap.appendChild(el("img", { src: info.thumbnail }));
+      wrap.appendChild(el("div", { class: "nome", text: info.titulo }));
+      wrap.appendChild(el("div", { class: "sub", text: `${info.plataforma} · ${info.autor || ""} · ${info.duracao_fmt}` }));
       info.itens.forEach((it, i) => {
-        wrap.appendChild(el("div", { class: "chip-social", style: "background:#1c1c1e;border-color:#333" }, [
-          el("div", { class: "ph", text: it.video ? "🎬" : "🖼" }),
+        wrap.appendChild(el("div", { class: "chip-social" }, [
+          el("div", { class: "ph" }, [icone(it.video ? "video" : "foto", 18)]),
           el("div", { text: `Item ${i + 1} — ${it.ext.toUpperCase()}` }),
         ]));
       });
-      $("#social-caixa").style.display = "block";
       $("#social-caixa").appendChild(wrap);
+      A.cascata(wrap.children);
     } catch (e) {
+      voltar();
       status("#social-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
@@ -482,7 +555,10 @@
     if (p) { estado.social.pasta = p; $("#social-pasta-txt").textContent = p; }
   });
 
-  window.tulao.on("social_progresso", d => { status("#social-status", `Baixando item ${d.item + 1} de ${d.total}…`); });
+  window.tulao.on("social_progresso", d => {
+    barra("#social-barra", Math.max(4, d.item / d.total * 100));
+    status("#social-status", `Baixando item ${d.item + 1} de ${d.total}…`);
+  });
 
   $("#social-baixar").addEventListener("click", async () => {
     if (!estado.social.info) return;
@@ -493,10 +569,13 @@
     try {
       const r = await chamar("social_baixar", estado.social.info.itens, pasta, estado.social.info.titulo);
       status("#social-status", `Pronto! ${r.arquivos.length} arquivo(s) salvo(s).`, "ok");
+      barra("#social-barra", 100);
+      A.feito(btn, "Pronto");
     } catch (e) {
       status("#social-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
+      setTimeout(() => barra("#social-barra", 0), 800);
     }
   });
 
@@ -523,6 +602,9 @@
     const btn = $("#pinterest-buscar");
     btn.disabled = true;
     status("#pinterest-status", "");
+    const caixa = $("#pinterest-caixa"), caixaAntes = caixa.style.display;
+    caixa.style.display = "none";
+    const voltar = carregando("#pinterest-grid", 12);
     try {
       const r = await chamar("pinterest_buscar", url);
       estado.pinterest.titulo = r.titulo;
@@ -533,7 +615,6 @@
       if (st.sem_imagem) extras.push(`${st.sem_imagem} sem imagem`);
       if (st.repetidas) extras.push(`${st.repetidas} repetida(s)`);
       $("#pinterest-titulo").textContent = `${r.titulo} — ${r.imagens.length} imagem(ns)` + (extras.length ? ` (${extras.join(", ")})` : "");
-      $("#pinterest-caixa").style.display = "none";
       const grid = $("#pinterest-grid");
       grid.innerHTML = "";
       // Mostra todas na prévia (carregam sob demanda conforme você rola).
@@ -543,7 +624,10 @@
         img.decoding = "async";
         grid.appendChild(img);
       });
+      A.cascata(grid.children, { de: "scale(.8)", max: 24, passo: 25 });
     } catch (e) {
+      voltar();
+      caixa.style.display = caixaAntes;
       status("#pinterest-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
@@ -551,7 +635,7 @@
   });
 
   window.tulao.on("pinterest_progresso", d => {
-    $("#pinterest-barra").style.width = (d.feito / d.total * 100) + "%";
+    barra("#pinterest-barra", (d.feito / d.total * 100));
     status("#pinterest-status", `Baixando ${d.feito} de ${d.total}…`);
   });
 
@@ -566,11 +650,12 @@
     try {
       const r = await chamar("pinterest_baixar_todas", estado.pinterest.titulo, estado.pinterest.imagens, pasta);
       status("#pinterest-status", `Pronto! ${r.baixadas} de ${r.total} imagens salvas em ${r.pasta}.`, "ok");
+      A.feito(btn, "Pronto");
     } catch (e) {
       status("#pinterest-status", "Erro: " + e.message, "erro");
     } finally {
       btn.disabled = false;
-      setTimeout(() => { $("#pinterest-barra").style.width = "0%"; }, 800);
+      setTimeout(() => { barra("#pinterest-barra", 0); }, 800);
     }
   });
 
@@ -588,6 +673,7 @@
     const arquivos = await chamar("renomear_listar", pasta);
     R.arquivos = arquivos.map(a => ({ ...a, marcado: true }));
     renderListaArquivos();
+    A.cascata($("#renomear-lista").children, { de: "translateY(-12px)", ms: 320 });
     atualizarPreviaRenomear();
   });
 
@@ -598,6 +684,7 @@
     $("#renomear-pasta-atual").textContent = `${caminhos.length} arquivo(s) selecionado(s) manualmente`;
     R.arquivos = caminhos.map(c => ({ caminho: c, nome: c.split("/").pop(), marcado: true }));
     renderListaArquivos();
+    A.cascata($("#renomear-lista").children, { de: "translateY(-12px)", ms: 320 });
     atualizarPreviaRenomear();
   });
 
@@ -629,11 +716,12 @@
 
   $all(".subaba-btn[data-sub]").forEach(btn => {
     btn.addEventListener("click", () => {
-      $all(".subaba-btn[data-sub]").forEach(b => b.classList.remove("ativa"));
-      btn.classList.add("ativa");
+      const antes = R.subAba;
       R.subAba = btn.dataset.sub;
-      ["montar", "retirar", "substituir"].forEach(s => {
-        $("#renomear-sub-" + s).style.display = (s === R.subAba) ? "" : "none";
+      escolherSub(btn, $("#renomear-sub-" + antes), $("#renomear-sub-" + R.subAba), () => {
+        ["montar", "retirar", "substituir"].forEach(s => {
+          $("#renomear-sub-" + s).style.display = (s === R.subAba) ? "" : "none";
+        });
       });
       atualizarPreviaRenomear();
     });
@@ -657,20 +745,28 @@
     } catch (e) { /* silencioso */ }
   }
 
+  const chipDe = new WeakMap(); // bloco → chip na tela, para o chip deslizar até o lugar novo
+
   function renderConstrutor() {
     const cont = $("#renomear-construtor");
+    const foto = new Map();
+    R.blocks.forEach(b => { const c = chipDe.get(b); if (c && c.isConnected) foto.set(b, c.getBoundingClientRect()); });
+    const primeira = !cont.children.length;
     cont.innerHTML = "";
     const addInserter = pos => {
-      cont.appendChild(el("button", { type: "button", class: "inserter", text: "+", title: "Inserir bloco aqui", onclick: () => {
+      cont.appendChild(el("button", { type: "button", class: "inserter", "data-tip": "Inserir bloco aqui", "aria-label": "Inserir bloco aqui", onclick: () => {
         R.blocks.splice(pos, 0, { tipo: "Texto", valor: "" });
         renderConstrutor(); atualizarPreviaRenomear();
-      } }));
+      } }, [icone("mais", 14)]));
     };
     addInserter(0);
     R.blocks.forEach((b, i) => {
-      cont.appendChild(renderChip(b, i));
+      const chip = renderChip(b, i);
+      chipDe.set(b, chip);
+      cont.appendChild(chip);
       addInserter(i + 1);
     });
+    if (!primeira) A.desliza(foto, new Map(R.blocks.map(b => [b, chipDe.get(b)])));
   }
 
   function renderChip(b, i) {
@@ -681,18 +777,17 @@
     const ddWrap = el("div", {});
     chip.appendChild(ddWrap);
     criarDropdown(ddWrap, {
-      value: b.tipo, options: TIPOS_BLOCO, width: 130,
+      value: b.tipo, options: TIPOS_BLOCO, compacto: true,
       onSelect: novoTipo => {
         const base = { tipo: novoTipo };
         if (novoTipo === "Separador") base.valor = "_";
         if (novoTipo === "Número") { base.inicio = 1; base.digitos = 3; base.ordem = "Ordem Alfabética"; }
         if (novoTipo === "Letra") { base.ordem = "Ordem Alfabética"; }
+        chipDe.set(base, chip); // mudou de tipo, mas é o mesmo lugar
         R.blocks[i] = base;
         renderConstrutor(); atualizarPreviaRenomear();
       },
     });
-    // o dd-btn dentro do chip fica mais compacto
-    ddWrap.querySelector(".dd-btn").style.cssText = "height:32px;font-size:13px;padding:0 10px;border-radius:7px;min-width:110px";
 
     const extra = el("div", { class: "corpo-extra" });
     if (b.tipo === "Texto") {
@@ -707,10 +802,10 @@
       inp.addEventListener("input", () => { b.valor = inp.value; atualizarPreviaRenomear(); });
       extra.appendChild(inp);
     } else if (b.tipo === "Número") {
-      const ini = el("input", { type: "number", title: "Início" });
+      const ini = el("input", { type: "number", "data-tip": "Início", "aria-label": "Início" });
       ini.value = b.inicio != null ? b.inicio : 1;
       ini.addEventListener("input", () => { b.inicio = parseInt(ini.value) || 0; atualizarPreviaRenomear(); });
-      const dig = el("input", { type: "number", title: "Dígitos" });
+      const dig = el("input", { type: "number", "data-tip": "Dígitos", "aria-label": "Dígitos" });
       dig.value = b.digitos != null ? b.digitos : 3;
       dig.addEventListener("input", () => { b.digitos = parseInt(dig.value) || 1; atualizarPreviaRenomear(); });
       extra.appendChild(ini); extra.appendChild(dig);
@@ -719,17 +814,16 @@
       const ordemWrap = el("div", {});
       extra.appendChild(ordemWrap);
       criarDropdown(ordemWrap, {
-        value: b.ordem || "Ordem Alfabética", options: ORDENS_NUMERO, width: 170,
+        value: b.ordem || "Ordem Alfabética", options: ORDENS_NUMERO, compacto: true,
         onSelect: novaOrdem => { b.ordem = novaOrdem; atualizarPreviaRenomear(); },
       });
-      ordemWrap.querySelector(".dd-btn").style.cssText = "height:32px;font-size:12px;padding:0 8px;border-radius:7px;min-width:150px";
     }
     if (extra.children.length) chip.appendChild(extra);
 
-    chip.appendChild(el("button", { type: "button", class: "remover", text: "×", title: "Remover bloco", onclick: () => {
+    chip.appendChild(el("button", { type: "button", class: "remover", "data-tip": "Remover bloco", "aria-label": "Remover bloco", onclick: () => {
       R.blocks.splice(i, 1);
       renderConstrutor(); atualizarPreviaRenomear();
-    } }));
+    } }, [icone("fechar", 12)]));
 
     chip.addEventListener("dragstart", e => { R.drag = i; chip.classList.add("arrastando"); e.dataTransfer.effectAllowed = "move"; });
     chip.addEventListener("dragend", () => { chip.classList.remove("arrastando"); R.drag = null; $all(".chip").forEach(c => c.classList.remove("sobre-alvo")); });
@@ -772,6 +866,7 @@
       const estadoEnvio = { arquivos: marcados, sub_aba: R.subAba, blocks: R.blocks, retirar: R.retirar, substituir: R.substituir, manter_ext: R.manterExt };
       const r = await chamar("renomear_aplicar", estadoEnvio);
       status("#renomear-status", `${r.renomeados} arquivo(s) renomeado(s).`, "ok");
+      A.feito(btn, "Pronto");
       if (R.pasta) {
         const arquivos = await chamar("renomear_listar", R.pasta);
         R.arquivos = arquivos.map(a => ({ ...a, marcado: true }));
@@ -852,6 +947,7 @@
       if (!$("#fontes-familia").value) $("#fontes-familia").value = info.familia;
     }
     renderTabelaFontes();
+    $all("#fontes-tabela-corpo tr").slice(0, 12).forEach((tr, i) => A.cascata(tr.children, { passo: 0, delay: i * 30 }));
   });
 
   $("#fontes-limpar").addEventListener("click", () => {
@@ -892,6 +988,7 @@
         ok++;
       }
       status("#fontes-status", `Pronto! ${ok} fonte(s) corrigida(s).`, "ok");
+      A.feito(btn, "Pronto");
     } catch (e) {
       status("#fontes-status", "Erro: " + e.message, "erro");
     } finally {
@@ -905,9 +1002,9 @@
   window.tulao.on("atualizacao_disponivel", info => {
     infoAtualizacao = info;
     $("#update-texto").textContent = `A versão ${info.version} está disponível.`;
-    $("#update-overlay").classList.add("aberto");
+    A.abreJanela($("#update-overlay"));
   });
-  $("#update-depois").addEventListener("click", () => $("#update-overlay").classList.remove("aberto"));
+  $("#update-depois").addEventListener("click", () => A.fechaJanela($("#update-overlay")));
   $("#update-agora").addEventListener("click", async () => {
     if (!infoAtualizacao) return;
     $("#update-agora").disabled = true;
@@ -917,60 +1014,34 @@
 
   // ============================================================= cores
 
-  const CORES_VAR = {
-    branco: "--branco",
-    vermelho: "--vermelho",
-    roxo: "--roxo",
-    cinza_claro: "--fundo",
-    cinza_escuro: "--escuro",
-  };
   let coresSalvas = null;
-
-  // O "roxo claro" (fundo das abas ativas, da dropzone ao arrastar etc.)
-  // não é escolhido à parte — segue sempre o mesmo tom do roxo principal,
-  // só que com opacidade baixa, pra ficar sempre consistente com ele.
-  function hexParaRgba(hex, alpha) {
-    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
-    if (!m) return null;
-    const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
-  function aplicarCores(cores) {
-    Object.entries(CORES_VAR).forEach(([chave, varCss]) => {
-      if (cores[chave]) document.documentElement.style.setProperty(varCss, cores[chave]);
-    });
-    if (cores.roxo) {
-      const claro = hexParaRgba(cores.roxo, 0.12);
-      if (claro) document.documentElement.style.setProperty("--roxo-claro", claro);
-    }
-  }
-
-  // Modo escuro: sobrescreve as mesmas variáveis de "cromo" da interface
-  // (independente das cores customizadas) sempre que estiver ligado; ao
-  // desligar, volta pras cores salvas do usuário.
-  const PALETA_ESCURA = {
-    "--fundo": "#1c1c1e",
-    "--branco": "#2c2c2e",
-    "--texto": "#f2f2f4",
-    "--texto-secundario": "#a7a7ad",
-    "--texto-apagado": "#76767c",
-    "--borda": "#3a3a3d",
-    "--borda-tracejada": "#48484b",
-  };
   let modoEscuro = false;
   let modoEscuroSalvo = false;
 
-  function aplicarTema(ligado) {
-    const root = document.documentElement;
-    if (ligado) {
-      Object.entries(PALETA_ESCURA).forEach(([varCss, valor]) => root.style.setProperty(varCss, valor));
-      root.setAttribute("data-tema", "escuro");
-    } else {
-      root.removeAttribute("data-tema");
-      if (coresSalvas) aplicarCores(coresSalvas);
-      else Object.keys(PALETA_ESCURA).forEach(varCss => root.style.removeProperty(varCss));
-    }
+  // 0 (preto) a 1 (branco), para escolher o texto que se lê sobre uma cor
+  function claridade(hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+    if (!m) return 1;
+    const [r, g, b] = m.slice(1).map(x => { const v = parseInt(x, 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+
+  // Um lugar só pinta a interface: cores escolhidas + modo escuro. O restante
+  // das variáveis do escuro está no style.css.
+  function pintar(cores, escuro) {
+    const root = document.documentElement, c = cores || {};
+    const destaque = escuro && claridade(c.roxo) < .12 ? "#f2f2f4" : c.roxo; // destaque preto sumiria no escuro
+    const vars = {
+      "--branco": escuro ? "#2c2c2e" : c.branco,
+      "--fundo": escuro ? "#1c1c1e" : c.cinza_claro,
+      "--destaque": destaque,
+      "--destaque-texto": destaque && (claridade(destaque) > .3 ? "#121212" : "#ffffff"),
+      "--veu": destaque && (claridade(destaque) > .3 ? "rgba(0, 0, 0, .1)" : "rgba(255, 255, 255, .16)"),
+      "--vermelho": c.vermelho,
+      "--escuro": c.cinza_escuro,
+    };
+    Object.keys(vars).forEach(k => vars[k] ? root.style.setProperty(k, vars[k]) : root.style.removeProperty(k));
+    if (escuro) root.setAttribute("data-tema", "escuro"); else root.removeAttribute("data-tema");
   }
 
   function preencherFormularioCores(cores) {
@@ -995,13 +1066,13 @@
     const input = linha.querySelector(".config-swatch");
     input.addEventListener("input", () => {
       linha.querySelector(".config-hex").textContent = input.value;
-      aplicarCores({ [linha.dataset.cor]: input.value });
+      pintar(lerFormularioCores(), modoEscuro);
     });
   });
 
   $("#config-modo-escuro").addEventListener("change", e => {
     modoEscuro = e.target.checked;
-    aplicarTema(modoEscuro);
+    pintar(lerFormularioCores(), modoEscuro);
   });
 
   $("#btn-config").addEventListener("click", async () => {
@@ -1010,15 +1081,14 @@
       preencherFormularioCores(cores);
     } catch (e) {}
     $("#config-modo-escuro").checked = modoEscuro;
-    $("#config-overlay").classList.add("aberto");
+    A.abreJanela($("#config-overlay"));
   });
 
   $("#config-fechar").addEventListener("click", () => {
-    if (coresSalvas) aplicarCores(coresSalvas); // descarta pré-visualização não salva
     modoEscuro = modoEscuroSalvo;
     $("#config-modo-escuro").checked = modoEscuro;
-    aplicarTema(modoEscuro);
-    $("#config-overlay").classList.remove("aberto");
+    pintar(coresSalvas, modoEscuro); // descarta a pré-visualização não salva
+    A.fechaJanela($("#config-overlay"));
   });
 
   $("#config-salvar").addEventListener("click", async () => {
@@ -1028,9 +1098,8 @@
       coresSalvas = r.cores || cores;
       await chamar("definir_modo_escuro", modoEscuro);
       modoEscuroSalvo = modoEscuro;
-      aplicarTema(modoEscuro);
-      toast("Cores salvas.");
-      $("#config-overlay").classList.remove("aberto");
+      pintar(coresSalvas, modoEscuro);
+      setTimeout(() => A.fechaJanela($("#config-overlay")), A.feito($("#config-salvar"), "Salvo"));
     } catch (e) {
       toast("Não consegui salvar as cores: " + e.message);
     }
@@ -1040,7 +1109,7 @@
     try {
       const r = await chamar("restaurar_cores_padrao");
       coresSalvas = r.cores;
-      aplicarCores(coresSalvas);
+      pintar(coresSalvas, modoEscuro);
       preencherFormularioCores(coresSalvas);
       toast("Cores restauradas ao padrão.");
     } catch (e) {
@@ -1064,8 +1133,8 @@
       if (info && info.version) {
         infoAtualizacao = info;
         $("#update-texto").textContent = `A versão ${info.version} está disponível.`;
-        $("#config-overlay").classList.remove("aberto");
-        $("#update-overlay").classList.add("aberto");
+        A.fechaJanela($("#config-overlay"));
+        A.abreJanela($("#update-overlay"));
       } else {
         status("#config-atualizar-tudo-status", avisoBaixador + "Baixador em dia. O app já está na versão mais recente.", avisoBaixador ? "erro" : "ok");
       }
@@ -1162,14 +1231,15 @@
 
   const ddLimpezaRaiz = criarDropdown($("#limpeza-raiz-dd"), { value: "Pasta pessoal (tudo)", options: ["Pasta pessoal (tudo)"] });
 
-  function confirmar(titulo, texto, rotuloSim) {
+  function confirmar(titulo, texto, rotuloSim, perigo) {
     return new Promise(resolve => {
       $("#limpeza-conf-titulo").textContent = titulo;
       $("#limpeza-conf-texto").textContent = texto;
       $("#limpeza-conf-sim").textContent = rotuloSim || "Confirmar";
+      $("#limpeza-conf-sim").className = "btn" + (perigo ? " perigo cheio" : "");
       const ov = $("#limpeza-confirmar");
-      ov.classList.add("aberto");
-      const fim = v => { ov.classList.remove("aberto"); $("#limpeza-conf-sim").onclick = null; $("#limpeza-conf-nao").onclick = null; resolve(v); };
+      A.abreJanela(ov);
+      const fim = v => { A.fechaJanela(ov); $("#limpeza-conf-sim").onclick = null; $("#limpeza-conf-nao").onclick = null; resolve(v); };
       $("#limpeza-conf-sim").onclick = () => fim(true);
       $("#limpeza-conf-nao").onclick = () => fim(false);
     });
@@ -1179,7 +1249,7 @@
     try {
       const r = await chamar("limpeza_resumo");
       LZ.resumo = r;
-      $("#limpeza-livre").textContent = fmtBytes(r.disponivel) + " disponíveis";
+      A.conta($("#limpeza-livre"), r.disponivel, v => fmtBytes(v) + " disponíveis");
       $("#limpeza-barra-uso").style.width = (r.usado / r.total * 100).toFixed(1) + "%";
       $("#limpeza-barra-liberavel").style.width = (r.liberavel / r.total * 100).toFixed(1) + "%";
       $("#limpeza-disco-detalhe").textContent = r.liberavel > 0
@@ -1195,9 +1265,9 @@
         LZ.raizes[rotulo] = n.caminho;
         const linha = el("div", { class: "limpeza-nuvem" });
         linha.appendChild(seloNuvem(n.servico));
-        linha.appendChild(el("span", { class: "conta", text: n.conta || n.caminho_bonito, title: n.caminho_bonito }));
-        if (n.antiga) linha.appendChild(el("span", { class: "selo antigo", text: "conta antiga", title: "Pasta de uma conexão antiga do Drive. Confira se o conteúdo também está no Drive atual antes de apagar." }));
-        if (!n.liberavel) linha.appendChild(el("span", { class: "selo antigo", text: "formato antigo", title: "O app não consegue deixar só online nesse formato. Use o botão direito › Dropbox no Finder." }));
+        linha.appendChild(el("span", { class: "conta", text: n.conta || n.caminho_bonito, "data-tip": n.caminho_bonito }));
+        if (n.antiga) linha.appendChild(el("span", { class: "selo antigo", text: "conta antiga", "data-tip": "Pasta de uma conexão antiga do Drive. Confira se o conteúdo também está no Drive atual antes de apagar." }));
+        if (!n.liberavel) linha.appendChild(el("span", { class: "selo antigo", text: "formato antigo", "data-tip": "O app não consegue deixar só online nesse formato. Use o botão direito › Dropbox no Finder." }));
         const acoes = el("div", { class: "acoes" });
         acoes.appendChild(el("button", { class: "btn secundario pequeno", text: "Medir", onclick: () => { ddLimpezaRaiz.setValue(rotulo); medirLimpeza(n.caminho); } }));
         if (n.liberavel) acoes.appendChild(el("button", {
@@ -1207,6 +1277,7 @@
         linha.appendChild(acoes);
         lista.appendChild(linha);
       });
+      A.cascata(lista.children);
       const atual = ddLimpezaRaiz.getValue();
       ddLimpezaRaiz.setOptions(Object.keys(LZ.raizes), LZ.raizes[atual] ? atual : "Pasta pessoal (tudo)");
       if (!r.tem_evict) toast("Este macOS não tem o comando de liberar (fileproviderctl). A medição funciona normalmente.");
@@ -1221,6 +1292,7 @@
     $("#limpeza-varrer").disabled = sim;
     $("#limpeza-cancelar").style.display = sim ? "" : "none";
     $("#limpeza-prog-wrap").style.display = sim ? "" : "none";
+    $("#limpeza-prog-wrap").classList.toggle("ativo", sim);
   }
 
   window.tulao.on("limpeza_progresso", d => {
@@ -1253,7 +1325,7 @@
     }
   }
 
-  async function abrirPastaLimpeza(pasta) {
+  async function abrirPastaLimpeza(pasta, voltando) {
     const r = await chamar("limpeza_listar", pasta);
     LZ.pastaAtual = r.pasta;
     LZ.itens = r.itens;
@@ -1264,6 +1336,10 @@
     $("#limpeza-voltar").disabled = !r.pai || r.pasta === LZ.raizMedida;
     $("#limpeza-voltar").dataset.pai = r.pai || "";
     renderListaLimpeza();
+    // entrar numa pasta vem da direita; voltar, da esquerda
+    const linhas = $all("#limpeza-lista .limpeza-item:not(.cabeca)");
+    A.cascata(linhas, { de: `translateX(${voltando ? -40 : 40}px)`, passo: 30 });
+    if (A.pode()) linhas.slice(0, 12).forEach((l, i) => A.anima($(".barrinha > div", l), [{ transform: "scaleX(0)" }, { transform: "none" }], 520, { delay: 120 + i * 30 }));
   }
 
   function rodapeAcoes(qtd, bytes, todosLiberaveis, algumNuvem, aoLiberar, aoLixo) {
@@ -1271,11 +1347,13 @@
     rod.appendChild(el("span", { class: "flex-1", text: qtd ? `${qtd} selecionado(s) · ${fmtBytes(bytes)}` : "Marque os itens para agir sobre eles." }));
     const bLib = el("button", { class: "btn pequeno", text: "Deixar só online", onclick: aoLiberar });
     bLib.disabled = !qtd || !todosLiberaveis;
-    bLib.title = "Tira do disco e mantém no Drive/Dropbox (como o Remover Download do Finder).";
-    const bLixo = el("button", { class: "btn secundario pequeno", text: "Mover pro Lixo", onclick: aoLixo });
+    const dicaLib = "Tira do disco e mantém no Drive/Dropbox (como o Remover Download do Finder).";
+    const bLixo = el("button", { class: "btn perigo pequeno", text: "Mover pro Lixo", onclick: aoLixo });
     bLixo.disabled = !qtd || algumNuvem;
-    bLixo.title = algumNuvem ? "Itens do Drive/Dropbox: use Deixar só online (apagar tiraria da nuvem também)." : "";
-    rod.appendChild(bLib); rod.appendChild(bLixo);
+    const dicaLixo = algumNuvem ? "Itens do Drive/Dropbox: use Deixar só online (apagar tiraria da nuvem também)." : "";
+    // a dica fica em volta: botão desligado não recebe o mouse
+    rod.appendChild(el("span", { "data-tip": dicaLib }, [bLib]));
+    rod.appendChild(el("span", { "data-tip": dicaLixo }, [bLixo]));
     return rod;
   }
 
@@ -1294,9 +1372,9 @@
       cb.checked = LZ.selecionados.has(it.caminho);
       cb.disabled = !marcavel;
       cb.addEventListener("change", () => { cb.checked ? LZ.selecionados.add(it.caminho) : LZ.selecionados.delete(it.caminho); renderRodapeLimpeza(); });
-      const icone = it.tipo === "pasta" ? "📁" : it.tipo === "soltos" ? "⋯" : "📄";
+      const desenho = el("span", { class: "icone" }, [icone(it.tipo === "pasta" ? "pasta" : it.tipo === "soltos" ? "soltos" : "arquivo")]);
       const nome = el("div", { class: "nome" + (it.tipo === "pasta" ? " pasta-link" : "") }, [
-        el("span", { text: icone }), el("span", { class: "t", text: it.nome, title: it.nome }),
+        desenho, el("span", { class: "t", text: it.nome, "data-tip": it.nome }),
       ]);
       const selo = seloNuvem(it.nuvem);
       if (selo) nome.appendChild(selo);
@@ -1349,7 +1427,7 @@
   }
 
   async function lixoLimpeza(caminhos, descricao) {
-    const ok = await confirmar("Mover pro Lixo", `Mover ${descricao} pro Lixo? O espaço só volta quando você esvaziar o Lixo.`, "Mover pro Lixo");
+    const ok = await confirmar("Mover pro Lixo", `Mover ${descricao} pro Lixo? O espaço só volta quando você esvaziar o Lixo.`, "Mover pro Lixo", true);
     if (!ok) return;
     try {
       const r = await chamar("limpeza_lixo", caminhos);
@@ -1375,7 +1453,7 @@
   });
   $("#limpeza-voltar").addEventListener("click", () => {
     const pai = $("#limpeza-voltar").dataset.pai;
-    if (pai) abrirPastaLimpeza(pai).catch(e => toast(e.message));
+    if (pai) abrirPastaLimpeza(pai, true).catch(e => toast(e.message));
   });
 
   // --- Arquivos grandes parados
@@ -1387,6 +1465,7 @@
       LZ.selParados.clear();
       if (!silencioso) status("#limpeza-par-status", r.qtd ? `${r.qtd} arquivo(s) ocupando ${fmtBytes(r.total)}.` : "Nenhum arquivo nessas condições.", r.qtd ? "" : "ok");
       renderParados();
+      if (!silencioso) A.cascata($all("#limpeza-par-lista .limpeza-item:not(.cabeca)"));
     } catch (e) {
       status("#limpeza-par-status", e.message, "erro");
     }
@@ -1404,7 +1483,7 @@
       const cb = el("input", { type: "checkbox" });
       cb.checked = LZ.selParados.has(a.caminho);
       cb.addEventListener("change", () => { cb.checked ? LZ.selParados.add(a.caminho) : LZ.selParados.delete(a.caminho); renderRodapeParados(); });
-      const col = el("div", { class: "col" }, [el("span", { class: "t", text: a.nome, title: a.nome }), el("span", { class: "sub", text: a.caminho_bonito, title: a.caminho_bonito })]);
+      const col = el("div", { class: "col" }, [el("span", { class: "t", text: a.nome, "data-tip": a.nome }), el("span", { class: "sub", text: a.caminho_bonito, "data-tip": a.caminho_bonito })]);
       const nome = el("div", { class: "nome" }, [col]);
       const selo = seloNuvem(a.nuvem);
       if (selo) nome.appendChild(selo);
@@ -1464,6 +1543,7 @@
         hora: Number($("#limpeza-auto-hora").value),
       });
       status("#limpeza-auto-status", c.agendado ? `Salvo. Roda todo dia às ${c.hora}h, mesmo com o app fechado.` : "Salvo. Automático desligado.", "ok");
+      A.feito($("#limpeza-auto-salvar"), "Salvo");
     } catch (e) {
       status("#limpeza-auto-status", "Erro: " + e.message, "erro");
     }
@@ -1487,8 +1567,8 @@
 
   $all("#limpeza-subabas .subaba-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      $all("#limpeza-subabas .subaba-btn").forEach(b => b.classList.toggle("ativa", b === btn));
-      $all(".limpeza-sub").forEach(c => c.classList.toggle("ativa", c.id === "limpeza-sub-" + btn.dataset.limpezaSub));
+      const nova = $("#limpeza-sub-" + btn.dataset.limpezaSub);
+      escolherSub(btn, $(".limpeza-sub.ativa"), nova, () => $all(".limpeza-sub").forEach(c => c.classList.toggle("ativa", c === nova)));
     });
   });
 
@@ -1505,11 +1585,11 @@
     chamar("versao_atual").then(v => { $("#versao-rodape").textContent = "v" + v; }).catch(() => {});
     chamar("obter_cores").then(cores => {
       coresSalvas = cores;
-      aplicarCores(cores);
+      pintar(cores, false);
       return chamar("obter_modo_escuro");
     }).then(r => {
       modoEscuro = modoEscuroSalvo = !!(r && r.modo_escuro);
-      aplicarTema(modoEscuro);
+      pintar(coresSalvas, modoEscuro);
     }).catch(() => {});
     chamar("arquivos_iniciais").then(caminhos => {
       if (!caminhos || !caminhos.length) return;

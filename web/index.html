@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Utilitário do Tulão</title>
+<link rel="stylesheet" href="sora.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +13,7 @@
     <div class="marca">Utilitário do Tulão</div>
     <div class="cabecalho-direita">
       <div class="versao" id="versao-rodape">v…</div>
-      <button type="button" class="btn-icone" id="btn-config" title="Cores da interface" aria-label="Cores da interface">
+      <button type="button" class="btn-icone" id="btn-config" data-tip="Cores e atualização" aria-label="Cores da interface">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -43,7 +44,7 @@
       </svg>
       <span class="rotulo">Áudio</span>
     </button>
-    <button type="button" class="aba-btn" data-aba="entrega" title="Otimizador de Vídeo para Instagram">
+    <button type="button" class="aba-btn" data-aba="entrega" data-tip="Otimizador de Vídeo para Instagram">
       <svg width="22" height="22" viewBox="0 0 91.67 91.67" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
         <rect x="12.72" y="13.84" width="65.96" height="64" rx="13.26" ry="13.26"/>
         <polyline points="30,47 41,58 62,35"/>
@@ -113,6 +114,7 @@
       <div class="duas-colunas">
         <div class="card">
           <div id="gif-dropzone" class="dropzone">
+            <div class="circulo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg></div>
             <div class="txt" id="gif-dropzone-txt">Arraste o vídeo para cá&#10;ou clique para escolher</div>
           </div>
 
@@ -133,12 +135,12 @@
             <div class="campo" id="gif-dither-dd" style="max-width:290px"></div>
           </div>
           <div class="opcao-linha" style="margin-bottom:20px">
-            <div class="rotulo">Largura × Altura:</div>
+            <div class="rotulo">Tamanho:</div>
             <div class="campo linha-flex">
-              <input type="text" id="gif-largura" value="" placeholder="Original" style="width:68px;text-align:center">
-              <span style="color:var(--texto-secundario)">×</span>
-              <input type="text" id="gif-altura" value="" placeholder="Original" style="width:68px;text-align:center">
-              <span style="font-size:14px;color:var(--texto-secundario)">px</span>
+              <input type="text" id="gif-largura" value="" placeholder="Auto" class="centro" aria-label="Largura em pixels">
+              <span style="color:var(--texto-2)">×</span>
+              <input type="text" id="gif-altura" value="" placeholder="Auto" class="centro" aria-label="Altura em pixels">
+              <span style="color:var(--texto-2)">px</span>
               <button class="btn secundario pequeno" id="gif-original">Original</button>
             </div>
           </div>
@@ -169,10 +171,11 @@
       </div>
       <div class="card" style="width:460px">
         <div id="audio-dropzone" class="dropzone">
+          <div class="circulo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg></div>
           <div class="txt" id="audio-dropzone-txt">Arraste o áudio para cá&#10;ou clique para escolher</div>
         </div>
 
-        <div style="font-size:15px;font-weight:700;color:var(--texto);margin-bottom:10px">Converter para:</div>
+        <div class="sub-titulo">Converter para:</div>
         <div id="audio-formato-dd" style="margin-bottom:18px"></div>
 
         <div class="opcao-linha">
@@ -180,7 +183,7 @@
           <div class="campo" id="audio-bitrate-slider"></div>
         </div>
 
-        <div style="font-size:15px;color:var(--texto);margin-bottom:10px">Taxa de amostragem:</div>
+        <div class="rotulo-campo">Taxa de amostragem:</div>
         <div id="audio-taxa-dd" style="margin-bottom:20px"></div>
 
         <button class="btn bloco" id="audio-converter">Converter</button>
@@ -201,6 +204,7 @@
       </div>
       <div class="card" style="max-width:620px">
         <div id="entrega-dropzone" class="dropzone">
+          <div class="circulo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg></div>
           <div class="txt" id="entrega-dropzone-txt">Arraste os vídeos para cá&#10;ou clique para escolher</div>
         </div>
 
@@ -223,7 +227,7 @@
       </div>
       <div class="duas-colunas">
         <div class="card">
-          <div style="font-size:15px;color:var(--texto);margin-bottom:8px">Link do YouTube:</div>
+          <div class="rotulo-campo">Link do YouTube:</div>
           <div class="linha-flex" style="margin-bottom:18px">
             <input type="url" id="youtube-url" placeholder="https://..." class="flex-1">
             <button class="btn secundario" id="youtube-colar">Colar</button>
@@ -261,7 +265,7 @@
       </div>
       <div class="duas-colunas">
         <div class="card">
-          <div style="font-size:15px;color:var(--texto);margin-bottom:8px">Link do Instagram ou TikTok:</div>
+          <div class="rotulo-campo">Link do Instagram ou TikTok:</div>
           <div class="linha-flex" style="margin-bottom:20px">
             <input type="url" id="social-url" placeholder="https://..." class="flex-1">
             <button class="btn secundario" id="social-colar">Colar</button>
@@ -295,7 +299,7 @@
       </div>
       <div class="duas-colunas">
         <div class="card">
-          <div style="font-size:15px;color:var(--texto);margin-bottom:8px">Link do board do Pinterest:</div>
+          <div class="rotulo-campo">Link do board do Pinterest:</div>
           <div class="linha-flex" style="margin-bottom:14px">
             <input type="url" id="pinterest-url" placeholder="https://..." class="flex-1">
             <button class="btn secundario" id="pinterest-colar">Colar</button>
@@ -317,8 +321,8 @@
         </div>
 
         <div class="previa-coluna">
-          <div class="caixa-escura" id="pinterest-caixa" style="min-height:280px">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#aaaaaa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><polygon points="7.2,12.5 16.8,12.5 12,20" fill="#aaaaaa" stroke="none"/></svg>
+          <div class="caixa-escura" id="pinterest-caixa">
+            As imagens do board aparecem aqui
           </div>
           <div class="previa-tamanho" id="pinterest-titulo">Cole um link e clique em Buscar</div>
           <div class="grid-thumbs" id="pinterest-grid"></div>
@@ -333,8 +337,8 @@
         <div class="s">Monte o nome por blocos: arraste a alça para reordenar, use [+] e [×] para adicionar ou remover.</div>
       </div>
       <div class="renomear-grid" id="renomear-grid">
-        <div class="card renomear-navegador" id="renomear-navegador" style="padding:18px">
-          <div style="font-size:15px;font-weight:700;color:var(--texto);margin-bottom:10px">Navegador de arquivos</div>
+        <div class="card compacto renomear-navegador" id="renomear-navegador">
+          <div class="sub-titulo">Navegador de arquivos</div>
           <div class="pista" id="renomear-pasta-atual" style="margin-bottom:10px">Nenhuma pasta selecionada</div>
           <div class="linha-flex" style="gap:8px;margin-bottom:10px">
             <button class="btn secundario flex-1" id="renomear-escolher-pasta" style="margin-bottom:0">Pasta</button>
@@ -342,11 +346,11 @@
           </div>
           <input type="text" id="renomear-filtro" placeholder="Filtrar por nome…" style="width:100%;margin-bottom:10px">
           <div class="lista-arquivos" id="renomear-lista"></div>
-          <div class="renomear-resize-h" id="renomear-resize-h" title="Arraste para redimensionar"></div>
+          <div class="renomear-resize-h" id="renomear-resize-h" data-tip="Arraste para redimensionar"></div>
         </div>
-        <div class="renomear-resize-v" id="renomear-resize-v" title="Arraste para redimensionar"></div>
+        <div class="renomear-resize-v" id="renomear-resize-v" data-tip="Arraste para redimensionar"></div>
 
-        <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="renomear-direita">
           <div class="subabas">
             <button class="subaba-btn ativa" data-sub="montar">Montar novo nome</button>
             <button class="subaba-btn" data-sub="retirar">Retirar trecho</button>
@@ -360,7 +364,7 @@
 
           <div class="card" id="renomear-sub-retirar" style="display:none">
             <div class="construtor-dica">Remove um trecho de texto do nome dos arquivos selecionados.</div>
-            <div style="font-size:14px;color:var(--texto);margin-bottom:6px">Buscar por:</div>
+            <div class="rotulo-campo">Buscar por:</div>
             <input type="text" id="retirar-buscar" placeholder="Ex.: IMG_" style="width:100%;margin-bottom:14px">
             <label class="checkbox-linha"><input type="checkbox" id="retirar-case"> Diferenciar maiúsculas/minúsculas</label>
           </div>
@@ -369,11 +373,11 @@
             <div class="construtor-dica">Troca um trecho de texto por outro no nome dos arquivos selecionados.</div>
             <div class="linha-flex" style="align-items:flex-start;gap:14px;margin-bottom:14px">
               <div class="flex-1">
-                <div style="font-size:14px;color:var(--texto);margin-bottom:6px">Buscar por:</div>
+                <div class="rotulo-campo">Buscar por:</div>
                 <input type="text" id="subst-buscar" placeholder="Ex.: foto" style="width:100%">
               </div>
               <div class="flex-1">
-                <div style="font-size:14px;color:var(--texto);margin-bottom:6px">Substituir por:</div>
+                <div class="rotulo-campo">Substituir por:</div>
                 <input type="text" id="subst-trocar" placeholder="Ex.: pic" style="width:100%">
               </div>
             </div>
@@ -381,13 +385,13 @@
           </div>
 
           <div class="opcoes-preview-grid">
-            <div class="card" style="padding:18px">
-              <div style="font-size:14px;font-weight:700;color:var(--texto);margin-bottom:10px">Opções</div>
+            <div class="card compacto">
+              <div class="sub-titulo">Opções</div>
               <label class="checkbox-linha" style="margin-bottom:14px"><input type="checkbox" id="renomear-manter-ext" checked> Manter extensão</label>
-              <button class="btn secundario bloco" id="renomear-resetar">Resetar</button>
+              <button class="btn secundario bloco" id="renomear-resetar" style="margin-bottom:0">Resetar</button>
             </div>
-            <div class="card" style="padding:18px">
-              <div style="font-size:14px;font-weight:700;color:var(--texto);margin-bottom:10px">Pré-visualização</div>
+            <div class="card compacto">
+              <div class="sub-titulo">Pré-visualização</div>
               <div class="previa-wrap">
                 <table class="previa">
                   <thead><tr><td>Nome atual</td><td>Novo nome</td></tr></thead>
@@ -410,7 +414,7 @@
       </div>
       <div class="card" style="max-width:780px">
         <div class="linha-flex" style="margin-bottom:18px">
-          <div style="font-size:15px;color:var(--texto);flex-shrink:0">Família:</div>
+          <div class="rotulo-campo" style="margin-bottom:0;flex-shrink:0">Família:</div>
           <input type="text" id="fontes-familia" placeholder="Nome da família" class="flex-1">
           <button class="btn secundario" id="fontes-selecionar">Selecionar fontes…</button>
           <button class="btn secundario" id="fontes-limpar">Limpar</button>
@@ -440,18 +444,18 @@
         <div class="s">Ferramentas de transformação de código. Vou adicionando novas aqui ao lado conforme forem pedidas.</div>
       </div>
 
-      <div class="subabas" id="codigo-subabas">
+      <div class="subabas" id="codigo-subabas" style="margin-bottom:16px">
         <button class="subaba-btn ativa" data-codigo-sub="embed-vimeo-behance">Embed Vimeo Behance</button>
       </div>
 
       <div class="card codigo-ferramenta ativa" id="codigo-sub-embed-vimeo-behance" style="max-width:880px">
         <div class="construtor-dica">Cole o &lt;iframe&gt; de embed do Vimeo (Behance usa o mesmo player). O código gerado troca os parâmetros por <code>background=1</code>, pronto pra rodar em loop sem controles.</div>
 
-        <div style="font-size:13px;font-weight:700;color:var(--texto);margin-bottom:6px">Código original</div>
-        <textarea id="codigo-evb-entrada" placeholder="Cole aqui o &lt;iframe src=&quot;https://player.vimeo.com/video/...&quot; ...&gt;&lt;/iframe&gt;" rows="4" style="width:100%;margin-bottom:16px;font-family:ui-monospace, Menlo, monospace;font-size:12.5px"></textarea>
+        <div class="rotulo-campo">Código original</div>
+        <textarea id="codigo-evb-entrada" placeholder="Cole aqui o &lt;iframe src=&quot;https://player.vimeo.com/video/...&quot; ...&gt;&lt;/iframe&gt;" rows="4"></textarea>
 
-        <div style="font-size:13px;font-weight:700;color:var(--texto);margin-bottom:6px">Código gerado</div>
-        <textarea id="codigo-evb-saida" placeholder="O código gerado aparece aqui" rows="2" readonly style="width:100%;margin-bottom:14px;font-family:ui-monospace, Menlo, monospace;font-size:12.5px"></textarea>
+        <div class="rotulo-campo">Código gerado</div>
+        <textarea id="codigo-evb-saida" placeholder="O código gerado aparece aqui" rows="2" readonly></textarea>
 
         <button class="btn secundario" id="codigo-evb-copiar" disabled>Copiar código</button>
         <div class="status" id="codigo-evb-status" style="margin-top:10px"></div>
@@ -470,11 +474,11 @@
           <div class="limpeza-rotulo">Disco do Mac</div>
           <div class="limpeza-numero" id="limpeza-livre">—</div>
           <div class="limpeza-barra"><div id="limpeza-barra-uso"></div><div id="limpeza-barra-liberavel" class="liberavel"></div></div>
-          <div class="pista" id="limpeza-disco-detalhe">Carregando…</div>
+          <div class="pista" id="limpeza-disco-detalhe"><div class="an-sk" role="status" aria-label="Carregando"><i></i><i></i></div></div>
         </div>
         <div class="card limpeza-nuvens">
           <div class="limpeza-rotulo">Nuvens neste Mac</div>
-          <div id="limpeza-nuvens-lista" class="limpeza-nuvens-lista"><div class="pista">Procurando…</div></div>
+          <div id="limpeza-nuvens-lista" class="limpeza-nuvens-lista"><div class="an-sk" role="status" aria-label="Carregando"><i></i><i></i></div></div>
         </div>
       </div>
 
@@ -496,7 +500,7 @@
         <div class="status" id="limpeza-status" style="margin-bottom:12px">Escolha onde medir e clique em Medir. A pasta pessoal inteira pode levar alguns minutos.</div>
 
         <div class="limpeza-caminho" id="limpeza-caminho" style="display:none">
-          <button class="btn secundario pequeno" id="limpeza-voltar">← Voltar</button>
+          <button class="btn secundario pequeno" id="limpeza-voltar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Voltar</button>
           <div class="flex-1 texto-truncado" id="limpeza-caminho-txt"></div>
           <div class="limpeza-total" id="limpeza-caminho-total"></div>
         </div>
@@ -529,7 +533,7 @@
           <span>Deixar só online, no Drive e no Dropbox, o que não abro há <input type="number" id="limpeza-auto-lib-dias" value="30" min="1" class="mini"> dias</span>
         </label>
         <label class="checkbox-linha limpeza-auto-linha" style="cursor:default">
-          <span style="margin-left:24px">Rodar todo dia às <input type="number" id="limpeza-auto-hora" value="11" min="0" max="23" class="mini"> h</span>
+          <span style="margin-left:30px">Rodar todo dia às <input type="number" id="limpeza-auto-hora" value="11" min="0" max="23" class="mini"> h</span>
         </label>
         <div class="linha-flex" style="margin-top:18px">
           <button class="btn" id="limpeza-auto-salvar">Salvar</button>
@@ -570,40 +574,40 @@
   <div class="modal modal-largo">
     <h2>Cores da interface</h2>
     <p>Escolha as cores usadas no app. As mudanças aparecem na hora; clique em Salvar pra manter.</p>
-    <div class="config-linha" style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--borda)">
-      <label class="checkbox-linha" style="flex:1">
+    <div class="config-bloco">
+      <label class="checkbox-linha">
         <input type="checkbox" id="config-modo-escuro"> Modo escuro
       </label>
     </div>
     <div class="config-cores" id="config-cores-lista">
       <div class="config-linha" data-cor="branco">
-        <input type="color" class="config-swatch" value="#ffffff">
+        <input type="color" class="config-swatch" aria-label="Branco (fundo dos cartões)" value="#ffffff">
         <span class="config-nome">Branco (fundo dos cartões)</span>
         <span class="config-hex">#ffffff</span>
       </div>
       <div class="config-linha" data-cor="vermelho">
-        <input type="color" class="config-swatch" value="#ef4444">
-        <span class="config-nome">Vermelho</span>
-        <span class="config-hex">#ef4444</span>
+        <input type="color" class="config-swatch" aria-label="Vermelho (erros e Lixo)" value="#e5484d">
+        <span class="config-nome">Vermelho (erros e Lixo)</span>
+        <span class="config-hex">#e5484d</span>
       </div>
       <div class="config-linha" data-cor="roxo">
-        <input type="color" class="config-swatch" value="#7c3aed">
-        <span class="config-nome">Roxo (destaque)<br><small class="config-subnota">O roxo claro (fundo das abas ativas) segue esta cor sozinho.</small></span>
-        <span class="config-hex">#7c3aed</span>
+        <input type="color" class="config-swatch" aria-label="Destaque (botões e abas)" value="#121212">
+        <span class="config-nome">Destaque (botões e abas)</span>
+        <span class="config-hex">#121212</span>
       </div>
       <div class="config-linha" data-cor="cinza_claro">
-        <input type="color" class="config-swatch" value="#f5f5f7">
+        <input type="color" class="config-swatch" aria-label="Cinza claro (fundo da janela)" value="#efefec">
         <span class="config-nome">Cinza claro (fundo da janela)</span>
-        <span class="config-hex">#f5f5f7</span>
+        <span class="config-hex">#efefec</span>
       </div>
       <div class="config-linha" data-cor="cinza_escuro">
-        <input type="color" class="config-swatch" value="#111111">
+        <input type="color" class="config-swatch" aria-label="Cinza escuro (prévias)" value="#0f0f10">
         <span class="config-nome">Cinza escuro (prévias)</span>
-        <span class="config-hex">#111111</span>
+        <span class="config-hex">#0f0f10</span>
       </div>
     </div>
 
-    <div style="margin-top:4px;margin-bottom:18px;padding-top:16px;border-top:1px solid var(--borda)">
+    <div class="config-bloco" style="padding-top:16px;border-top:1px solid var(--linha)">
       <button class="btn secundario bloco" id="config-atualizar-tudo" style="margin-bottom:8px">Atualizar tudo</button>
       <div class="pista">Atualiza o baixador (yt-dlp) e procura uma nova versão do app no GitHub.</div>
       <div class="status" id="config-atualizar-tudo-status" style="margin-top:8px"></div>
@@ -619,6 +623,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="animacoes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

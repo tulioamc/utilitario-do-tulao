@@ -36,7 +36,7 @@ try:
 except Exception:
     TTFont = None
 
-APP_VERSION = "3.6.2"
+APP_VERSION = "3.7.0"
 GITHUB_REPO = "tulioamc/utilitario-do-tulao"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -68,13 +68,25 @@ FFPROBE = shutil.which("ffprobe")
 GIFSICLE = shutil.which("gifsicle")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
+# "roxo" é o nome antigo da chave da cor de destaque; fica assim para não perder
+# as cores já salvas. Desde a 3.7.0 o padrão é o mesmo do APP TEMPO (preto).
 CORES_PADRAO = {
+    "branco": "#ffffff",
+    "vermelho": "#e5484d",
+    "roxo": "#121212",
+    "cinza_claro": "#efefec",
+    "cinza_escuro": "#0f0f10",
+}
+# Padrão até a 3.6.2. O Salvar gravava as cinco cores, mesmo as não mexidas:
+# essas passam para o padrão novo, e as que a pessoa escolheu ficam.
+CORES_PADRAO_ANTIGO = {
     "branco": "#ffffff",
     "vermelho": "#ef4444",
     "roxo": "#7c3aed",
     "cinza_claro": "#f5f5f7",
     "cinza_escuro": "#111111",
 }
+PALETA = 2
 
 
 def _caminho_config_cores():
@@ -1112,8 +1124,11 @@ class Api:
             salvo = _ler_config_interface()
             for chave in CORES_PADRAO:
                 valor = salvo.get(chave)
-                if isinstance(valor, str) and _COR_RE.match(valor):
-                    cores[chave] = valor
+                if not (isinstance(valor, str) and _COR_RE.match(valor)):
+                    continue
+                if salvo.get("paleta") != PALETA and valor.lower() == CORES_PADRAO_ANTIGO[chave]:
+                    continue
+                cores[chave] = valor
         except Exception as exc:
             _log(f"Cores: falha ao carregar ({exc}).")
         return cores
@@ -1125,6 +1140,7 @@ class Api:
                 valor = (cores or {}).get(chave)
                 if isinstance(valor, str) and _COR_RE.match(valor):
                     salvo[chave] = valor
+            salvo["paleta"] = PALETA
             _escrever_config_interface(salvo)
             return {"ok": True, "cores": self.obter_cores()}
         except Exception as e:
@@ -1593,7 +1609,7 @@ def main():
     window = webview.create_window(
         "Utilitário do Tulão", str(web_dir / "index.html"),
         js_api=api, width=1180, height=760, min_size=(900, 600),
-        background_color="#f5f5f7")
+        background_color="#efefec")
     api.set_window(window)
 
     def ao_iniciar():
